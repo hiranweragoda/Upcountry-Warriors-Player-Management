@@ -1,455 +1,888 @@
 #include <iostream>
 #include <string>
+#include <vector>
+#include <map>
+#include <memory>
 #include <fstream>
+#include <sstream>
+#include <iomanip>
+#include <algorithm>
 
 using namespace std;
 
-const int MAX_PLAYERS = 100;
-const int MAX_TEAMS = 10;
-const int MAX_TEAM_PLAYERS = 50;
-const int MAX_PLAYER_TEAMS = 2;
-
-// Define a struct to hold player information
-struct Player {
-    int regNumber;
+// Base class representing a person
+class Person {
+protected:
     string firstName;
     string lastName;
     string dob;
+
+public:
+    Person(string fName = "", string lName = "", string d = "")
+        : firstName(fName), lastName(lName), dob(d) {}
+
+    virtual ~Person() {}
+
+    string getFirstName() const { return firstName; }
+    string getLastName() const { return lastName; }
+    string getFullName() const { return firstName + " " + lastName; }
+    string getDOB() const { return dob; }
+
+    void setFirstName(const string& fName) { firstName = fName; }
+    void setLastName(const string& lName) { lastName = lName; }
+    void setDOB(const string& d) { dob = d; }
+
+    virtual void displayDetails() const = 0;
+    virtual string getRole() const = 0;
+};
+
+// Player class with match statistics and profile management
+class Player : public Person {
+private:
+    int regNumber;
+    string playerRole;
+    int matchesPlayed;
     int runsScored;
-    string teams[MAX_PLAYER_TEAMS];
-    int teamCount;
-};
+    int wicketsTaken;
+    vector<string> assignedTeams;
 
-// Define a struct to hold team information
-struct Team {
-    string name;
-    Player players[MAX_TEAM_PLAYERS];
-    int playerCount;
-};
+public:
+    Player(int reg = 0, string fName = "", string lName = "", string d = "", 
+           string role = "All-Rounder", int matches = 0, int runs = 0, int wickets = 0)
+        : Person(fName, lName, d), regNumber(reg), playerRole(role), 
+          matchesPlayed(matches), runsScored(runs), wicketsTaken(wickets) {}
 
-// Function prototypes
-void displayMenu();
-void displayPlayers(const Player players[], int playerCount);
-void addPlayer(Player players[], int& playerCount, const Team teams[], int teamCount);
-void removePlayer(Player players[], int& playerCount);
-void manageTeams(Player players[], int playerCount, Team teams[], int& teamCount);
-void searchPlayers(const Player players[], int playerCount);
-void login();
-void logout();
-void viewTeamDetails(const Team teams[], int teamCount);
-void saveData(const Player players[], int playerCount, const Team teams[], int teamCount);
+    virtual ~Player() override {}
 
+    int getRegNumber() const { return regNumber; }
+    void setRegNumber(int reg) { regNumber = reg; }
 
-const string USERNAME = "admin";
-const string PASSWORD = "password";
+    string getPlayerRole() const { return playerRole; }
+    void setPlayerRole(const string& role) { playerRole = role; }
 
-int main() {
-    Player players[MAX_PLAYERS];
-    int playerCount = 0;
-    Team teams[MAX_TEAMS];
-    int teamCount = 0;
+    int getMatchesPlayed() const { return matchesPlayed; }
+    void setMatchesPlayed(int matches) { matchesPlayed = matches; }
 
-    login();
+    int getRunsScored() const { return runsScored; }
+    void setRunsScored(int runs) { runsScored = runs; }
 
-    int choice;
-    do {
-        displayMenu();
-        cin >> choice;
-        switch (choice) {
-            case 1:
-                displayPlayers(players, playerCount);
-                break;
-            case 2:
-                addPlayer(players, playerCount, teams, teamCount);
-                saveData(players, playerCount, teams, teamCount);
-                break;
-            case 3:
-                removePlayer(players, playerCount);
-                saveData(players, playerCount, teams, teamCount);
-                break;
-            case 4:
-                manageTeams(players, playerCount, teams, teamCount);
-                saveData(players, playerCount, teams, teamCount);
-                break;
-            case 5:
-                searchPlayers(players, playerCount);
-                break;
-            case 6:
-                viewTeamDetails(teams, teamCount);
-                break;
-            case 7:
-                cout << "Logging out...\n";
-                logout();
-                login();
-                break;
-            case 8:
-                cout << "Exiting the system...\n";
-                saveData(players, playerCount, teams, teamCount);
-                return 0;
-            default:
-                cout << "Invalid option. Please try again.\n";
+    int getWicketsTaken() const { return wicketsTaken; }
+    void setWicketsTaken(int wickets) { wicketsTaken = wickets; }
+
+    const vector<string>& getAssignedTeams() const { return assignedTeams; }
+
+    void updateMatchStats(int matches, int runs, int wickets) {
+        matchesPlayed += matches;
+        runsScored += runs;
+        wicketsTaken += wickets;
+    }
+
+    double getBattingAverage() const {
+        if (matchesPlayed == 0) return 0.0;
+        return static_cast<double>(runsScored) / matchesPlayed;
+    }
+
+    double getPerformanceRating() const {
+        if (matchesPlayed == 0) return 0.0;
+        // Rating metric based on runs, wickets, and matches
+        return (runsScored * 1.0 + wicketsTaken * 20.0) / matchesPlayed;
+    }
+
+    bool assignTeam(const string& teamName) {
+        if (assignedTeams.size() >= 2) {
+            return false;
         }
-    } while (true);
+        for (const auto& t : assignedTeams) {
+            if (t == teamName) return false;
+        }
+        assignedTeams.push_back(teamName);
+        return true;
+    }
 
-    return 0;
-}
+    bool removeTeam(const string& teamName) {
+        auto it = find(assignedTeams.begin(), assignedTeams.end(), teamName);
+        if (it != assignedTeams.end()) {
+            assignedTeams.erase(it);
+            return true;
+        }
+        return false;
+    }
 
-// Function definitions
-void displayMenu() {
-    cout << "\nMain Menu\n";
-    cout << "1. Display Players Information\n";
-    cout << "2. Add New Player\n";
-    cout << "3. Remove Player\n";
-    cout << "4. Manage Teams\n";
-    cout << "5. Search Players\n";
-    cout << "6. View Team Details\n";
-    cout << "7. Logout\n";
-    cout << "8. Exit\n";
-    cout << "Enter your choice: ";
-}
+    void clearTeams() {
+        assignedTeams.clear();
+    }
 
-void displayPlayers(const Player players[], int playerCount) {
-    cout << "\nPlayers Information\n";
-    cout << "==============================\n";
-    cout << "Reg No. | First Name | Last Name | DOB       | Runs Scored | Teams\n";
-    cout << "==============================\n";
-    for (int i = 0; i < playerCount; ++i) {
-        const Player& player = players[i];
-        cout << player.regNumber << " | "
-             << player.firstName << " | "
-             << player.lastName << " | "
-             << player.dob << " | "
-             << player.runsScored << " | ";
-        for (int j = 0; j < player.teamCount; ++j) {
-            cout << player.teams[j];
-            if (j < player.teamCount - 1) {
-                cout << ", ";
+    void displayDetails() const override {
+        cout << left << setw(8) << regNumber << " | "
+             << setw(18) << getFullName() << " | "
+             << setw(13) << playerRole << " | "
+             << setw(8) << matchesPlayed << " | "
+             << setw(8) << runsScored << " | "
+             << setw(8) << wicketsTaken << " | "
+             << setw(8) << fixed << setprecision(1) << getBattingAverage() << " | ";
+
+        if (assignedTeams.empty()) {
+            cout << "None";
+        } else {
+            for (size_t i = 0; i < assignedTeams.size(); ++i) {
+                cout << assignedTeams[i];
+                if (i < assignedTeams.size() - 1) cout << ", ";
             }
         }
         cout << endl;
     }
-}
 
-void addPlayer(Player players[], int& playerCount, const Team teams[], int teamCount) {
-    if (playerCount >= MAX_PLAYERS) {
-        cout << "Maximum number of players reached.\n";
-        return;
+    string getRole() const override {
+        return "Player (" + playerRole + ")";
+    }
+};
+
+// Represents a cricket team and calculates team performance metrics
+class Team {
+private:
+    string teamName;
+    vector<shared_ptr<Player>> members;
+
+public:
+    Team(string name = "") : teamName(name) {}
+
+    string getName() const { return teamName; }
+    void setName(const string& name) { teamName = name; }
+
+    const vector<shared_ptr<Player>>& getMembers() const { return members; }
+    size_t getMemberCount() const { return members.size(); }
+
+    bool addPlayer(const shared_ptr<Player>& player) {
+        if (!player) return false;
+        for (const auto& p : members) {
+            if (p->getRegNumber() == player->getRegNumber()) {
+                return false;
+            }
+        }
+        members.push_back(player);
+        player->assignTeam(teamName);
+        return true;
     }
 
-    Player newPlayer;
-    newPlayer.teamCount = 0;
-    bool validInput = false;
+    bool removePlayer(int regNumber) {
+        for (auto it = members.begin(); it != members.end(); ++it) {
+            if ((*it)->getRegNumber() == regNumber) {
+                (*it)->removeTeam(teamName);
+                members.erase(it);
+                return true;
+            }
+        }
+        return false;
+    }
 
-    while (!validInput) {
-        cout << "\nEnter Player Details:\n";
+    // --- Team Performance Metrics Calculations ---
+    int getTotalTeamRuns() const {
+        int totalRuns = 0;
+        for (const auto& p : members) {
+            totalRuns += p->getRunsScored();
+        }
+        return totalRuns;
+    }
+
+    int getTotalTeamWickets() const {
+        int totalWickets = 0;
+        for (const auto& p : members) {
+            totalWickets += p->getWicketsTaken();
+        }
+        return totalWickets;
+    }
+
+    double getAverageRunsPerPlayer() const {
+        if (members.empty()) return 0.0;
+        return static_cast<double>(getTotalTeamRuns()) / members.size();
+    }
+
+    shared_ptr<Player> getTopScorer() const {
+        if (members.empty()) return nullptr;
+        shared_ptr<Player> top = members[0];
+        for (const auto& p : members) {
+            if (p->getRunsScored() > top->getRunsScored()) {
+                top = p;
+            }
+        }
+        return top;
+    }
+
+    shared_ptr<Player> getTopWicketTaker() const {
+        if (members.empty()) return nullptr;
+        shared_ptr<Player> top = members[0];
+        for (const auto& p : members) {
+            if (p->getWicketsTaken() > top->getWicketsTaken()) {
+                top = p;
+            }
+        }
+        return top;
+    }
+
+    void displayPerformanceMetrics() const {
+        cout << "\n=======================================================\n";
+        cout << "  TEAM PERFORMANCE METRICS REPORT: " << teamName << "\n";
+        cout << "=======================================================\n";
+        cout << " Total Squad Size       : " << members.size() << " players\n";
+        cout << " Cumulative Team Runs   : " << getTotalTeamRuns() << "\n";
+        cout << " Cumulative Team Wickets: " << getTotalTeamWickets() << "\n";
+        cout << " Squad Average Runs     : " << fixed << setprecision(2) << getAverageRunsPerPlayer() << "\n";
+
+        auto topBatsman = getTopScorer();
+        if (topBatsman) {
+            cout << " Leading Run Scorer     : " << topBatsman->getFullName() 
+                 << " (" << topBatsman->getRunsScored() << " runs)\n";
+        }
+
+        auto topBowler = getTopWicketTaker();
+        if (topBowler) {
+            cout << " Leading Wicket Taker   : " << topBowler->getFullName() 
+                 << " (" << topBowler->getWicketsTaken() << " wickets)\n";
+        }
+        cout << "=======================================================\n";
+    }
+
+    void displayTeamInfo() const {
+        cout << "\n---------------------------------------------------------------------------------\n";
+        cout << " Team: " << teamName << " (Squad: " << members.size() << " players)\n";
+        cout << "---------------------------------------------------------------------------------\n";
+        if (members.empty()) {
+            cout << "   [No players registered in this team]\n";
+        } else {
+            cout << left << setw(8) << "Reg No" << " | "
+                 << setw(18) << "Name" << " | "
+                 << setw(13) << "Role" << " | "
+                 << setw(8) << "Matches" << " | "
+                 << setw(8) << "Runs" << " | "
+                 << setw(8) << "Wickets" << " | "
+                 << setw(8) << "Avg" << endl;
+            cout << "---------------------------------------------------------------------------------\n";
+            for (const auto& player : members) {
+                cout << left << setw(8) << player->getRegNumber() << " | "
+                     << setw(18) << player->getFullName() << " | "
+                     << setw(13) << player->getPlayerRole() << " | "
+                     << setw(8) << player->getMatchesPlayed() << " | "
+                     << setw(8) << player->getRunsScored() << " | "
+                     << setw(8) << player->getWicketsTaken() << " | "
+                     << setw(8) << fixed << setprecision(1) << player->getBattingAverage() << endl;
+            }
+        }
+        cout << "---------------------------------------------------------------------------------\n";
+    }
+};
+
+// Authentication module for system login
+class AuthService {
+private:
+    string adminUser;
+    string adminPass;
+    bool loggedIn;
+
+public:
+    AuthService() : adminUser("admin"), adminPass("password"), loggedIn(false) {}
+
+    bool login() {
+        string u, p;
+        cout << "\n============================================\n";
+        cout << "      UPCOUNTRY WARRIORS - SYSTEM LOGIN     \n";
+        cout << "============================================\n";
+        while (true) {
+            cout << "Enter Username: ";
+            cin >> u;
+            cout << "Enter Password: ";
+            cin >> p;
+            if (u == adminUser && p == adminPass) {
+                loggedIn = true;
+                cout << "\nLogin successful.\n";
+                return true;
+            } else {
+                cout << "Invalid credentials. Please try again.\n\n";
+            }
+        }
+    }
+
+    void logout() {
+        loggedIn = false;
+        cout << "\nLogged out successfully.\n";
+    }
+
+    bool isAuthenticated() const { return loggedIn; }
+};
+
+// Main controller for managing players, statistics, and teams
+class ClubManager {
+private:
+    map<int, shared_ptr<Player>> playerRegistry;
+    map<string, Team> teamRegistry;
+    const string PLAYER_FILE = "players.txt";
+    const string TEAM_FILE = "teams.txt";
+
+public:
+    ClubManager() {
+        loadDataFromFile();
+    }
+
+    ~ClubManager() {
+        saveDataToFile();
+    }
+
+    void addPlayer() {
+        cout << "\n--- Add New Player ---\n";
+        int regNo;
         cout << "Registration Number: ";
-        cin >> newPlayer.regNumber;
-        cout << "First Name: ";
-        cin.ignore(); 
-        getline(cin, newPlayer.firstName); 
-        cout << "Last Name: ";
-        getline(cin, newPlayer.lastName);
-        cout << "Date of Birth (YYYY-MM-DD): ";
-        cin >> newPlayer.dob;
-        cout << "Runs Scored: ";
-        cin >> newPlayer.runsScored;
+        while (!(cin >> regNo) || regNo <= 0) {
+            cout << "Invalid input. Enter a valid positive number: ";
+            cin.clear();
+            cin.ignore(10000, '\n');
+        }
 
-        if (newPlayer.firstName.empty() || newPlayer.lastName.empty()) {
-            cout << "Invalid player details. First Name and Last Name cannot be empty.\n";
+        if (playerRegistry.find(regNo) != playerRegistry.end()) {
+            cout << "Player with Registration Number " << regNo << " already exists.\n";
+            return;
+        }
+
+        cin.ignore(10000, '\n');
+
+        string fName, lName, dob, role;
+        int matches, runs, wickets;
+
+        cout << "First Name: ";
+        getline(cin, fName);
+        cout << "Last Name: ";
+        getline(cin, lName);
+        cout << "Date of Birth (YYYY-MM-DD): ";
+        getline(cin, dob);
+
+        cout << "Role (1: Batsman, 2: Bowler, 3: All-Rounder, 4: Wicket-Keeper): ";
+        int roleChoice;
+        if (cin >> roleChoice) {
+            switch (roleChoice) {
+                case 1: role = "Batsman"; break;
+                case 2: role = "Bowler"; break;
+                case 3: role = "All-Rounder"; break;
+                case 4: role = "Wicket-Keeper"; break;
+                default: role = "All-Rounder"; break;
+            }
+        } else {
+            role = "All-Rounder";
+            cin.clear();
+        }
+
+        cout << "Matches Played: ";
+        while (!(cin >> matches) || matches < 0) {
+            cout << "Enter a valid non-negative number: ";
+            cin.clear();
+            cin.ignore(10000, '\n');
+        }
+
+        cout << "Runs Scored: ";
+        while (!(cin >> runs) || runs < 0) {
+            cout << "Enter a valid non-negative number: ";
+            cin.clear();
+            cin.ignore(10000, '\n');
+        }
+
+        cout << "Wickets Taken: ";
+        while (!(cin >> wickets) || wickets < 0) {
+            cout << "Enter a valid non-negative number: ";
+            cin.clear();
+            cin.ignore(10000, '\n');
+        }
+
+        auto newPlayer = make_shared<Player>(regNo, fName, lName, dob, role, matches, runs, wickets);
+        playerRegistry[regNo] = newPlayer;
+
+        cout << "Assign to how many teams initially? (0 - 2): ";
+        int teamCount;
+        cin >> teamCount;
+        teamCount = min(max(teamCount, 0), 2);
+
+        for (int i = 0; i < teamCount; ++i) {
+            string tName;
+            cout << "Enter Team Name " << (i + 1) << ": ";
+            cin >> tName;
+            if (teamRegistry.find(tName) != teamRegistry.end()) {
+                teamRegistry[tName].addPlayer(newPlayer);
+                cout << "Assigned to " << tName << ".\n";
+            } else {
+                cout << "Team '" << tName << "' not found. Create it first.\n";
+            }
+        }
+
+        cout << "Player added successfully.\n";
+        saveDataToFile();
+    }
+
+    void updatePlayerStatistics() {
+        cout << "\n--- Update Player Match Statistics ---\n";
+        if (playerRegistry.empty()) {
+            cout << "No players registered in system.\n";
+            return;
+        }
+
+        int regNo;
+        cout << "Enter Registration Number: ";
+        cin >> regNo;
+
+        auto it = playerRegistry.find(regNo);
+        if (it != playerRegistry.end()) {
+            int newMatches, newRuns, newWickets;
+            cout << "Updating stats for " << it->second->getFullName() << "...\n";
+            cout << "Additional Matches Played: ";
+            cin >> newMatches;
+            cout << "Additional Runs Scored: ";
+            cin >> newRuns;
+            cout << "Additional Wickets Taken: ";
+            cin >> newWickets;
+
+            it->second->updateMatchStats(max(0, newMatches), max(0, newRuns), max(0, newWickets));
+            cout << "Match statistics updated successfully.\n";
+            saveDataToFile();
+        } else {
+            cout << "Player with Registration Number " << regNo << " not found.\n";
+        }
+    }
+
+    void removePlayer() {
+        cout << "\n--- Remove Player ---\n";
+        if (playerRegistry.empty()) {
+            cout << "No players in record.\n";
+            return;
+        }
+
+        int regNo;
+        cout << "Enter Registration Number: ";
+        cin >> regNo;
+
+        auto it = playerRegistry.find(regNo);
+        if (it != playerRegistry.end()) {
+            for (auto& pair : teamRegistry) {
+                pair.second.removePlayer(regNo);
+            }
+            playerRegistry.erase(it);
+            cout << "Player #" << regNo << " removed.\n";
+            saveDataToFile();
+        } else {
+            cout << "Player not found.\n";
+        }
+    }
+
+    void searchPlayer() const {
+        cout << "\n--- Search Player Profile & Statistics ---\n";
+        int regNo;
+        cout << "Enter Registration Number: ";
+        cin >> regNo;
+
+        auto it = playerRegistry.find(regNo);
+        if (it != playerRegistry.end()) {
+            cout << "\nPlayer Profile Found:\n";
+            printHeader();
+            it->second->displayDetails();
+            cout << "-------------------------------------------------------------------------------------------------\n";
+            cout << "Batting Average: " << fixed << setprecision(2) << it->second->getBattingAverage() 
+                 << " | Performance Rating: " << setprecision(2) << it->second->getPerformanceRating() << "\n";
+            cout << "-------------------------------------------------------------------------------------------------\n";
+        } else {
+            cout << "Player with Registration Number " << regNo << " not found.\n";
+        }
+    }
+
+    void displayAllPlayers() const {
+        cout << "\n==================================== PLAYERS DIRECTORY & STATS ====================================\n";
+        if (playerRegistry.empty()) {
+            cout << "   [No players found]\n";
+            cout << "=================================================================================================\n";
+            return;
+        }
+
+        printHeader();
+        for (const auto& pair : playerRegistry) {
+            pair.second->displayDetails();
+        }
+        cout << "=================================================================================================\n";
+        cout << "Total Players: " << playerRegistry.size() << endl;
+    }
+
+    void createTeam() {
+        cout << "\n--- Create Team ---\n";
+        string teamName;
+        cout << "Enter Team Name: ";
+        cin >> teamName;
+
+        if (teamRegistry.find(teamName) != teamRegistry.end()) {
+            cout << "Team '" << teamName << "' already exists.\n";
+            return;
+        }
+
+        teamRegistry[teamName] = Team(teamName);
+        cout << "Team '" << teamName << "' created successfully.\n";
+        saveDataToFile();
+    }
+
+    void removeTeam() {
+        cout << "\n--- Remove Team ---\n";
+        string teamName;
+        cout << "Enter Team Name: ";
+        cin >> teamName;
+
+        auto it = teamRegistry.find(teamName);
+        if (it != teamRegistry.end()) {
+            for (auto& p : playerRegistry) {
+                p.second->removeTeam(teamName);
+            }
+            teamRegistry.erase(it);
+            cout << "Team '" << teamName << "' removed.\n";
+            saveDataToFile();
+        } else {
+            cout << "Team not found.\n";
+        }
+    }
+
+    void addPlayerToTeam() {
+        cout << "\n--- Add Player to Team ---\n";
+        int regNo;
+        string tName;
+        cout << "Enter Player Registration Number: ";
+        cin >> regNo;
+        cout << "Enter Team Name: ";
+        cin >> tName;
+
+        auto pIt = playerRegistry.find(regNo);
+        if (pIt == playerRegistry.end()) {
+            cout << "Player not found.\n";
+            return;
+        }
+
+        auto tIt = teamRegistry.find(tName);
+        if (tIt == teamRegistry.end()) {
+            cout << "Team not found.\n";
+            return;
+        }
+
+        if (pIt->second->getAssignedTeams().size() >= 2) {
+            cout << "Player has already joined the maximum limit of teams (2).\n";
+            return;
+        }
+
+        if (tIt->second.addPlayer(pIt->second)) {
+            cout << "Player added to '" << tName << "' successfully.\n";
+            saveDataToFile();
+        } else {
+            cout << "Player is already a member of this team.\n";
+        }
+    }
+
+    void removePlayerFromTeam() {
+        cout << "\n--- Remove Player from Team ---\n";
+        int regNo;
+        string tName;
+        cout << "Enter Player Registration Number: ";
+        cin >> regNo;
+        cout << "Enter Team Name: ";
+        cin >> tName;
+
+        auto tIt = teamRegistry.find(tName);
+        if (tIt != teamRegistry.end()) {
+            if (tIt->second.removePlayer(regNo)) {
+                cout << "Player removed from '" << tName << "'.\n";
+                saveDataToFile();
+            } else {
+                cout << "Player not found in '" << tName << "'.\n";
+            }
+        } else {
+            cout << "Team not found.\n";
+        }
+    }
+
+    void viewTeamDetails() const {
+        cout << "\n--- View Team Squads & Details ---\n";
+        if (teamRegistry.empty()) {
+            cout << "No teams created yet.\n";
+            return;
+        }
+
+        cout << "1. View Specific Team\n";
+        cout << "2. View All Teams\n";
+        cout << "Choice: ";
+        int c;
+        cin >> c;
+
+        if (c == 1) {
+            string tName;
+            cout << "Enter Team Name: ";
+            cin >> tName;
+            auto it = teamRegistry.find(tName);
+            if (it != teamRegistry.end()) {
+                it->second.displayTeamInfo();
+            } else {
+                cout << "Team not found.\n";
+            }
+        } else {
+            for (const auto& pair : teamRegistry) {
+                pair.second.displayTeamInfo();
+            }
+        }
+    }
+
+    void viewTeamPerformanceMetrics() const {
+        cout << "\n--- Team Performance Metrics & Analytics ---\n";
+        if (teamRegistry.empty()) {
+            cout << "No teams registered in system.\n";
+            return;
+        }
+
+        cout << "1. Analyze Specific Team\n";
+        cout << "2. Analyze All Teams\n";
+        cout << "Choice: ";
+        int c;
+        cin >> c;
+
+        if (c == 1) {
+            string tName;
+            cout << "Enter Team Name: ";
+            cin >> tName;
+            auto it = teamRegistry.find(tName);
+            if (it != teamRegistry.end()) {
+                it->second.displayPerformanceMetrics();
+            } else {
+                cout << "Team not found.\n";
+            }
+        } else {
+            for (const auto& pair : teamRegistry) {
+                pair.second.displayPerformanceMetrics();
+            }
+        }
+    }
+
+    void saveDataToFile() const {
+        ofstream pFile(PLAYER_FILE);
+        if (pFile.is_open()) {
+            for (const auto& pair : playerRegistry) {
+                const auto& p = pair.second;
+                pFile << p->getRegNumber() << "\n"
+                      << p->getFirstName() << "\n"
+                      << p->getLastName() << "\n"
+                      << p->getDOB() << "\n"
+                      << p->getPlayerRole() << "\n"
+                      << p->getMatchesPlayed() << "\n"
+                      << p->getRunsScored() << "\n"
+                      << p->getWicketsTaken() << "\n";
+
+                const auto& teams = p->getAssignedTeams();
+                pFile << teams.size() << "\n";
+                for (const auto& t : teams) {
+                    pFile << t << "\n";
+                }
+                pFile << "---ENDPLAYER---\n";
+            }
+            pFile.close();
+        }
+
+        ofstream tFile(TEAM_FILE);
+        if (tFile.is_open()) {
+            for (const auto& pair : teamRegistry) {
+                const auto& team = pair.second;
+                tFile << team.getName() << "\n";
+                tFile << team.getMemberCount() << "\n";
+                for (const auto& member : team.getMembers()) {
+                    tFile << member->getRegNumber() << "\n";
+                }
+                tFile << "---ENDTEAM---\n";
+            }
+            tFile.close();
+        }
+    }
+
+    void loadDataFromFile() {
+        ifstream pFile(PLAYER_FILE);
+        if (pFile.is_open()) {
+            string line;
+            while (getline(pFile, line)) {
+                if (line.empty()) continue;
+                int regNo = stoi(line);
+                string fName, lName, dob, role;
+                int matches, runs, wickets;
+                size_t teamCount;
+
+                getline(pFile, fName);
+                getline(pFile, lName);
+                getline(pFile, dob);
+                getline(pFile, role);
+                
+                string matchesStr, runsStr, wicketsStr;
+                getline(pFile, matchesStr);
+                matches = stoi(matchesStr);
+                getline(pFile, runsStr);
+                runs = stoi(runsStr);
+                getline(pFile, wicketsStr);
+                wickets = stoi(wicketsStr);
+
+                auto player = make_shared<Player>(regNo, fName, lName, dob, role, matches, runs, wickets);
+
+                string countStr;
+                getline(pFile, countStr);
+                teamCount = stoul(countStr);
+                for (size_t i = 0; i < teamCount; ++i) {
+                    string tName;
+                    getline(pFile, tName);
+                    player->assignTeam(tName);
+                }
+
+                getline(pFile, line);
+                playerRegistry[regNo] = player;
+            }
+            pFile.close();
+        }
+
+        ifstream tFile(TEAM_FILE);
+        if (tFile.is_open()) {
+            string tName;
+            while (getline(tFile, tName)) {
+                if (tName.empty()) continue;
+                Team team(tName);
+
+                string countStr;
+                getline(tFile, countStr);
+                size_t mCount = stoul(countStr);
+
+                for (size_t i = 0; i < mCount; ++i) {
+                    string regStr;
+                    getline(tFile, regStr);
+                    int regNo = stoi(regStr);
+                    if (playerRegistry.find(regNo) != playerRegistry.end()) {
+                        team.addPlayer(playerRegistry[regNo]);
+                    }
+                }
+
+                string sep;
+                getline(tFile, sep);
+                teamRegistry[tName] = team;
+            }
+            tFile.close();
+        }
+    }
+
+private:
+    void printHeader() const {
+        cout << left << setw(8) << "Reg No" << " | "
+             << setw(18) << "Player Name" << " | "
+             << setw(13) << "Role" << " | "
+             << setw(8) << "Matches" << " | "
+             << setw(8) << "Runs" << " | "
+             << setw(8) << "Wickets" << " | "
+             << setw(8) << "Avg" << " | "
+             << "Teams\n";
+        cout << "-------------------------------------------------------------------------------------------------\n";
+    }
+};
+
+void displayMainMenu() {
+    cout << "\n============================================\n";
+    cout << "     UPCOUNTRY WARRIORS CRICKET CLUB        \n";
+    cout << "          SPORTS MANAGEMENT SYSTEM          \n";
+    cout << "============================================\n";
+    cout << " 1. Display All Players & Profiles\n";
+    cout << " 2. Add New Player\n";
+    cout << " 3. Update Player Match Statistics\n";
+    cout << " 4. Remove Player\n";
+    cout << " 5. Search Player Profile & Stats\n";
+    cout << " 6. Team Management (Create/Assign)\n";
+    cout << " 7. View Team Squads\n";
+    cout << " 8. View Team Performance Metrics\n";
+    cout << " 9. Save Records to Disk\n";
+    cout << " 10. Logout & Relogin\n";
+    cout << " 11. Exit System\n";
+    cout << "============================================\n";
+    cout << "Enter choice (1-11): ";
+}
+
+void teamManagementSubmenu(ClubManager& manager) {
+    int subChoice;
+    do {
+        cout << "\n----------- TEAM MANAGEMENT -----------\n";
+        cout << " 1. Create New Team\n";
+        cout << " 2. Add Player to Team\n";
+        cout << " 3. Remove Player from Team\n";
+        cout << " 4. Remove Team\n";
+        cout << " 5. Back to Main Menu\n";
+        cout << "----------------------------------------\n";
+        cout << "Enter choice (1-5): ";
+        
+        if (!(cin >> subChoice)) {
+            cin.clear();
+            cin.ignore(10000, '\n');
+            cout << "Invalid input. Please enter a number.\n";
             continue;
         }
 
-        int teamCountInput;
-        cout << "Number of teams (max 2): ";
-        cin >> teamCountInput;
-        teamCountInput = min(teamCountInput, 2);
-        
-        for (int i = 0; i < teamCountInput; ++i) {
-            cout << "Team " << i + 1 << ": ";
-            cin >> newPlayer.teams[i];
-            bool teamExists = false;
-            for (int j = 0; j < teamCount; ++j) {
-                if (teams[j].name == newPlayer.teams[i]) {
-                    teamExists = true;
-                    break;
-                }
-            }
-            if (!teamExists) {
-                cout << "Team " << newPlayer.teams[i] << " does not exist. Please add the team first.\n";
-                continue;
-            }
+        switch (subChoice) {
+            case 1: manager.createTeam(); break;
+            case 2: manager.addPlayerToTeam(); break;
+            case 3: manager.removePlayerFromTeam(); break;
+            case 4: manager.removeTeam(); break;
+            case 5: break;
+            default: cout << "Invalid option. Choose between 1 and 5.\n";
         }
-        newPlayer.teamCount = teamCountInput;
-
-        validInput = true;
-    }
-
-    players[playerCount++] = newPlayer;
-    cout << "Player added successfully!\n";
+    } while (subChoice != 5);
 }
 
-void removePlayer(Player players[], int& playerCount) {
-    if (playerCount == 0) {
-        cout << "No players to remove.\n";
-        return;
-    }
+int main() {
+    AuthService auth;
+    ClubManager manager;
 
-    int regNumber;
-    cout << "Enter the registration number of the player to remove: ";
-    cin >> regNumber;
+    auth.login();
 
-    int indexToRemove = -1;
-    for (int i = 0; i < playerCount; ++i) {
-        if (players[i].regNumber == regNumber) {
-            indexToRemove = i;
-            break;
-        }
-    }
-
-    if (indexToRemove == -1) {
-        cout << "Player with registration number " << regNumber << " not found.\n";
-        return;
-    }
-
-    
-    for (int i = indexToRemove; i < playerCount - 1; ++i) {
-        players[i] = players[i + 1];
-    }
-
-    --playerCount;
-    cout << "Player removed successfully!\n";
-}
-
-void manageTeams(Player players[], int playerCount, Team teams[], int& teamCount) {
     int choice;
     do {
-        cout << "\nTeam Management Menu\n";
-        cout << "1. Add Player to Team\n";
-        cout << "2. Remove Player from Team\n";
-        cout << "3. Create New Team\n";
-        cout << "4. Remove Team\n";
-        cout << "5. Back to Main Menu\n";
-        cout << "Enter your choice: ";
-        cin >> choice;
+        displayMainMenu();
+        if (!(cin >> choice)) {
+            cin.clear();
+            cin.ignore(10000, '\n');
+            cout << "Invalid input! Please enter a valid number.\n";
+            continue;
+        }
 
         switch (choice) {
-            case 1: {
-                int playerRegNumber;
-                string teamName;
-                cout << "Enter player's registration number: ";
-                cin >> playerRegNumber;
-                cout << "Enter team name: ";
-                cin >> teamName;
-                Player* playerPtr = nullptr;
-                for (int i = 0; i < playerCount; ++i) {
-                    if (players[i].regNumber == playerRegNumber) {
-                        playerPtr = &players[i];
-                        break;
-                    }
-                }
-                if (playerPtr) {
-                    Team* teamPtr = nullptr;
-                    for (int i = 0; i < teamCount; ++i) {
-                        if (teams[i].name == teamName) {
-                            teamPtr = &teams[i];
-                            break;
-                        }
-                    }
-                    if (teamPtr) {
-                        if (teamPtr->playerCount < MAX_TEAM_PLAYERS) {
-                            teamPtr->players[teamPtr->playerCount++] = *playerPtr;
-                            cout << "Player added to team successfully!\n";
-                        } else {
-                            cout << "Team is full!\n";
-                        }
-                    } else {
-                        cout << "Team not found!\n";
-                    }
-                } else {
-                    cout << "Player not found!\n";
-                }
+            case 1:
+                manager.displayAllPlayers();
                 break;
-            }
-            case 2: {
-                int playerRegNumber;
-                string teamName;
-                cout << "Enter player's registration number: ";
-                cin >> playerRegNumber;
-                cout << "Enter team name: ";
-                cin >> teamName;
-                Team* teamPtr = nullptr;
-                for (int i = 0; i < teamCount; ++i) {
-                    if (teams[i].name == teamName) {
-                        teamPtr = &teams[i];
-                        break;
-                    }
-                }
-                if (teamPtr) {
-                    bool playerFound = false;
-                    for (int i = 0; i < teamPtr->playerCount; ++i) {
-                        if (teamPtr->players[i].regNumber == playerRegNumber) {
-                            for (int j = i; j < teamPtr->playerCount - 1; ++j) {
-                                teamPtr->players[j] = teamPtr->players[j + 1];
-                            }
-                            --teamPtr->playerCount;
-                            playerFound = true;
-                            cout << "Player removed from team successfully!\n";
-                            break;
-                        }
-                    }
-                    if (!playerFound) {
-                        cout << "Player not found in the team!\n";
-                    }
-                } else {
-                    cout << "Team not found!\n";
-                }
+            case 2:
+                manager.addPlayer();
                 break;
-            }
-            case 3: {
-                if (teamCount >= MAX_TEAMS) {
-                    cout << "Maximum number of teams reached.\n";
-                    break;
-                }
-                string newTeamName;
-                cout << "Enter name for the new team: ";
-                cin >> newTeamName;
-                bool existingTeam = false;
-                for (int i = 0; i < teamCount; ++i) {
-                    if (teams[i].name == newTeamName) {
-                        existingTeam = true;
-                        break;
-                    }
-                }
-                if (!existingTeam) {
-                    Team newTeam;
-                    newTeam.name = newTeamName;
-                    newTeam.playerCount = 0;
-                    teams[teamCount++] = newTeam;
-                    cout << "New team created successfully!\n";
-                } else {
-                    cout << "Team with the same name already exists!\n";
-                }
+            case 3:
+                manager.updatePlayerStatistics();
                 break;
-            }
-            case 4: {
-                string teamName;
-                cout << "Enter the name of the team to remove: ";
-                cin >> teamName;
-                bool teamFound = false;
-                for (int i = 0; i < teamCount; ++i) {
-                    if (teams[i].name == teamName) {
-                        for (int j = i; j < teamCount - 1; ++j) {
-                            teams[j] = teams[j + 1];
-                        }
-                        --teamCount;
-                        teamFound = true;
-                        cout << "Team removed successfully!\n";
-                        break;
-                    }
-                }
-                if (!teamFound) {
-                    cout << "Team not found!\n";
-                }
+            case 4:
+                manager.removePlayer();
                 break;
-            }
             case 5:
-                cout << "Returning to Main Menu...\n";
+                manager.searchPlayer();
                 break;
+            case 6:
+                teamManagementSubmenu(manager);
+                break;
+            case 7:
+                manager.viewTeamDetails();
+                break;
+            case 8:
+                manager.viewTeamPerformanceMetrics();
+                break;
+            case 9:
+                manager.saveDataToFile();
+                cout << "Records saved to file.\n";
+                break;
+            case 10:
+                auth.logout();
+                auth.login();
+                break;
+            case 11:
+                cout << "\nExiting system...\n";
+                manager.saveDataToFile();
+                return 0;
             default:
-                cout << "Invalid option. Please try again.\n";
-        }
-    } while (choice != 5);
-}
-
-void searchPlayers(const Player players[], int playerCount) {
-    int regNumber;
-    cout << "Enter player registration number to search: ";
-    cin >> regNumber;
-    bool found = false;
-    for (int i = 0; i < playerCount; ++i) {
-        if (players[i].regNumber == regNumber) {
-            const Player& player = players[i];
-            cout << "Player Found:\n";
-            cout << "==============================\n";
-            cout << "Reg No. | First Name | Last Name | DOB       | Runs Scored | Teams\n";
-            cout << "==============================\n";
-            cout << player.regNumber << " | "
-                 << player.firstName << " | "
-                 << player.lastName << " | "
-                 << player.dob << " | "
-                 << player.runsScored << " | ";
-            for (int j = 0; j < player.teamCount; ++j) {
-                cout << player.teams[j];
-                if (j < player.teamCount - 1) {
-                    cout << ", ";
-                }
-            }
-            cout << endl;
-            found = true;
-            break;
-        }
-    }
-    if (!found) {
-        cout << "Player with registration number " << regNumber << " not found.\n";
-    }
-}
-
-void viewTeamDetails(const Team teams[], int teamCount) {
-    cout << "\nTeam Details\n";
-    cout << "==============================\n";
-    for (int i = 0; i < teamCount; ++i) {
-        const Team& team = teams[i];
-        cout << "Team Name: " << team.name << endl;
-        cout << "Players:\n";
-        for (int j = 0; j < team.playerCount; ++j) {
-            const Player& player = team.players[j];
-            cout << "   " << player.firstName << " " << player.lastName << endl;
-        }
-        cout << "==============================\n";
-    }
-}
-
-void saveData(const Player players[], int playerCount, const Team teams[], int teamCount) {
-    ofstream playerFile("players.txt");
-    for (int i = 0; i < playerCount; ++i) {
-        const Player& player = players[i];
-        playerFile << player.regNumber << "\n" << player.firstName << "\n" << player.lastName << "\n"
-                   << player.dob << "\n" << player.runsScored << "\n";
-        for (int j = 0; j < player.teamCount; ++j) {
-            playerFile << player.teams[j] << "\n";
-        }
-        playerFile << "ENDPLAYER\n";
-    }
-    playerFile.close();
-
-    ofstream teamFile("teams.txt");
-    for (int i = 0; i < teamCount; ++i) {
-        const Team& team = teams[i];
-        teamFile << team.name << "\n";
-        for (int j = 0; j < team.playerCount; ++j) {
-            teamFile << team.players[j].regNumber << "\n";
-        }
-        teamFile << "ENDTEAM\n";
-    }
-    teamFile.close();
-}
-
-void login() {
-    string username, password;
-    do {
-        cout << "Enter username: ";
-        cin >> username;
-        cout << "Enter password: ";
-        cin >> password;
-        if (username == USERNAME && password == PASSWORD) {
-            cout << "Login successful!\n";
-            return;
-        } else {
-            cout << "Invalid username or password. Please try again.\n";
+                cout << "Invalid choice. Please select an option between 1 and 11.\n";
         }
     } while (true);
-}
 
-void logout() {
-    cout << "Logged out successfully.\n";
+    return 0;
 }
