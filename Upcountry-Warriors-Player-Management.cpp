@@ -694,71 +694,102 @@ public:
     }
 
     void loadDataFromFile() {
-        ifstream pFile(PLAYER_FILE);
-        if (pFile.is_open()) {
-            string line;
-            while (getline(pFile, line)) {
-                if (line.empty()) continue;
-                int regNo = stoi(line);
-                string fName, lName, dob, role;
-                int matches, runs, wickets;
-                size_t teamCount;
+        try {
+            ifstream pFile(PLAYER_FILE);
+            if (pFile.is_open()) {
+                string line;
+                while (getline(pFile, line)) {
+                    if (line.empty() || line == "---ENDPLAYER---") continue;
+                    try {
+                        int regNo = stoi(line);
+                        string fName, lName, dob, role;
+                        int matches = 0, runs = 0, wickets = 0;
+                        size_t teamCount = 0;
 
-                getline(pFile, fName);
-                getline(pFile, lName);
-                getline(pFile, dob);
-                getline(pFile, role);
-                
-                string matchesStr, runsStr, wicketsStr;
-                getline(pFile, matchesStr);
-                matches = stoi(matchesStr);
-                getline(pFile, runsStr);
-                runs = stoi(runsStr);
-                getline(pFile, wicketsStr);
-                wickets = stoi(wicketsStr);
+                        if (!getline(pFile, fName)) break;
+                        if (!getline(pFile, lName)) break;
+                        if (!getline(pFile, dob)) break;
+                        if (!getline(pFile, role)) break;
+                        
+                        string matchesStr, runsStr, wicketsStr;
+                        if (getline(pFile, matchesStr) && !matchesStr.empty() && matchesStr.find("---") == string::npos) {
+                            matches = stoi(matchesStr);
+                        }
+                        if (getline(pFile, runsStr) && !runsStr.empty() && runsStr.find("---") == string::npos) {
+                            runs = stoi(runsStr);
+                        }
+                        if (getline(pFile, wicketsStr) && !wicketsStr.empty() && wicketsStr.find("---") == string::npos) {
+                            wickets = stoi(wicketsStr);
+                        }
 
-                auto player = make_shared<Player>(regNo, fName, lName, dob, role, matches, runs, wickets);
+                        auto player = make_shared<Player>(regNo, fName, lName, dob, role, matches, runs, wickets);
 
-                string countStr;
-                getline(pFile, countStr);
-                teamCount = stoul(countStr);
-                for (size_t i = 0; i < teamCount; ++i) {
-                    string tName;
-                    getline(pFile, tName);
-                    player->assignTeam(tName);
-                }
+                        string countStr;
+                        if (getline(pFile, countStr) && !countStr.empty() && countStr.find("---") == string::npos) {
+                            teamCount = stoul(countStr);
+                            for (size_t i = 0; i < teamCount; ++i) {
+                                string tName;
+                                if (getline(pFile, tName)) {
+                                    player->assignTeam(tName);
+                                }
+                            }
+                        }
 
-                getline(pFile, line);
-                playerRegistry[regNo] = player;
-            }
-            pFile.close();
-        }
+                        // Read until delimiter or next entry
+                        string sep;
+                        while (getline(pFile, sep)) {
+                            if (sep == "---ENDPLAYER---" || sep.empty()) break;
+                        }
 
-        ifstream tFile(TEAM_FILE);
-        if (tFile.is_open()) {
-            string tName;
-            while (getline(tFile, tName)) {
-                if (tName.empty()) continue;
-                Team team(tName);
-
-                string countStr;
-                getline(tFile, countStr);
-                size_t mCount = stoul(countStr);
-
-                for (size_t i = 0; i < mCount; ++i) {
-                    string regStr;
-                    getline(tFile, regStr);
-                    int regNo = stoi(regStr);
-                    if (playerRegistry.find(regNo) != playerRegistry.end()) {
-                        team.addPlayer(playerRegistry[regNo]);
+                        playerRegistry[regNo] = player;
+                    } catch (...) {
+                        // Skip corrupted single player record safely
                     }
                 }
-
-                string sep;
-                getline(tFile, sep);
-                teamRegistry[tName] = team;
+                pFile.close();
             }
-            tFile.close();
+        } catch (...) {
+            // Safe fallback if player file read fails
+        }
+
+        try {
+            ifstream tFile(TEAM_FILE);
+            if (tFile.is_open()) {
+                string tName;
+                while (getline(tFile, tName)) {
+                    if (tName.empty() || tName == "---ENDTEAM---") continue;
+                    try {
+                        Team team(tName);
+
+                        string countStr;
+                        if (getline(tFile, countStr) && !countStr.empty() && countStr.find("---") == string::npos) {
+                            size_t mCount = stoul(countStr);
+
+                            for (size_t i = 0; i < mCount; ++i) {
+                                string regStr;
+                                if (getline(tFile, regStr) && !regStr.empty()) {
+                                    int regNo = stoi(regStr);
+                                    if (playerRegistry.find(regNo) != playerRegistry.end()) {
+                                        team.addPlayer(playerRegistry[regNo]);
+                                    }
+                                }
+                            }
+                        }
+
+                        string sep;
+                        while (getline(tFile, sep)) {
+                            if (sep == "---ENDTEAM---" || sep.empty()) break;
+                        }
+
+                        teamRegistry[tName] = team;
+                    } catch (...) {
+                        // Skip corrupted single team record safely
+                    }
+                }
+                tFile.close();
+            }
+        } catch (...) {
+            // Safe fallback if team file read fails
         }
     }
 
